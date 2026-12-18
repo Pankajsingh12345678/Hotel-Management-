@@ -6,17 +6,19 @@ from decimal import Decimal
 
 class InvoiceResponse(BaseModel):
 
+    id: int
+
     invoice_number: str
 
     booking_id: int
 
     guest_id: int
 
+    room_id: int
+
     guest_name: str
 
     guest_email: str
-
-    room_id: int
 
     room_number: str
 
@@ -37,3 +39,5 @@ class InvoiceResponse(BaseModel):
     grand_total: Decimal
 
     generated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

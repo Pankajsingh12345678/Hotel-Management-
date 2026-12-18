@@ -36,6 +36,18 @@ class Invoice(Base):
         nullable=False
     )
 
+    guest_id = Column(
+        Integer,
+        ForeignKey("guests.id"),
+        nullable=False
+    )
+
+    room_id = Column(
+        Integer,
+        ForeignKey("rooms.id"),
+        nullable=False
+    )
+
     guest_name = Column(
         String(100),
         nullable=False
@@ -97,4 +109,3 @@ class Invoice(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
-

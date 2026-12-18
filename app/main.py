@@ -1,7 +1,13 @@
 
 from fastapi import FastAPI
 
-from app.routers import rooms, auth, guests, bookings
+from app.routers import (
+    rooms,
+    auth,
+    guests,
+    bookings,
+    invoices
+)
 
 
 app = FastAPI(
@@ -22,3 +28,4 @@ app.include_router(rooms.router)
 app.include_router(auth.router)
 app.include_router(guests.router)
 app.include_router(bookings.router)
+app.include_router(invoices.router)
