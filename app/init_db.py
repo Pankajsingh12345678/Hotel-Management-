@@ -1,11 +1,12 @@
 
 from app.database import Base, engine
 
-# Import all models
 from app.models.user import User
 from app.models.room import Room
 from app.models.guest import Guest
 from app.models.booking import Booking
+from app.models.invoice import Invoice
+
 
 print("Creating database tables...")
 
