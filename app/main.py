@@ -9,7 +9,10 @@ from app.routers import (
     invoices,
     payments,
     staff,
-    roles
+    roles,
+    permissions,
+    role_permissions,
+    user_roles
 )
 
 app = FastAPI(
@@ -32,3 +35,6 @@ app.include_router(invoices.router)
 app.include_router(payments.router)
 app.include_router(staff.router)
 app.include_router(roles.router)
+app.include_router(permissions.router)
+app.include_router(role_permissions.router)
+app.include_router(user_roles.router)
