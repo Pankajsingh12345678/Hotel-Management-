@@ -5,6 +5,8 @@ from sqlalchemy import or_
 
 from app.database import get_db
 from app.models.staff import Staff
+from app.models.user import User
+from app.security import require_permission
 
 from app.schemas.staff import (
     StaffCreate,
@@ -27,7 +29,8 @@ router = APIRouter(
 )
 def create_staff(
     staff_data: StaffCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("staff.create"))
 ):
 
     existing_staff = db.query(Staff).filter(
@@ -77,7 +80,8 @@ def get_all_staff(
     search: str | None = None,
     department: str | None = None,
     is_active: bool | None = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("staff.view"))
 ):
 
     query = db.query(Staff)
@@ -117,7 +121,8 @@ def get_all_staff(
 )
 def get_staff(
     staff_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("staff.view"))
 ):
 
     staff = db.query(Staff).filter(
@@ -141,7 +146,8 @@ def get_staff(
 def update_staff(
     staff_id: int,
     staff_data: StaffUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("staff.update"))
 ):
 
     staff = db.query(Staff).filter(
@@ -198,7 +204,8 @@ def update_staff(
 )
 def deactivate_staff(
     staff_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("staff.manage"))
 ):
 
     staff = db.query(Staff).filter(
@@ -237,7 +244,8 @@ def deactivate_staff(
 )
 def activate_staff(
     staff_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("staff.manage"))
 ):
 
     staff = db.query(Staff).filter(

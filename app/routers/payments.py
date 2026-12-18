@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.payment import Payment
 from app.models.invoice import Invoice
+from app.models.user import User
+from app.security import require_permission
 
 from app.schemas.payment import (
     PaymentCreate,
@@ -30,7 +32,8 @@ router = APIRouter(
 )
 def create_payment(
     payment_data: PaymentCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("payments.create"))
 ):
 
     invoice = db.query(Invoice).filter(
@@ -107,7 +110,8 @@ def get_all_payments(
     invoice_id: int | None = None,
     payment_status: str | None = None,
     payment_method: str | None = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("payments.view"))
 ):
 
     query = db.query(Payment)
@@ -168,7 +172,8 @@ def get_all_payments(
 @router.get("/invoice/{invoice_id}/summary")
 def get_invoice_payment_summary(
     invoice_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("payments.view"))
 ):
 
     invoice = db.query(Invoice).filter(
@@ -225,7 +230,8 @@ def get_invoice_payment_summary(
 )
 def get_payments_by_invoice(
     invoice_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("payments.view"))
 ):
 
     invoice = db.query(Invoice).filter(
@@ -252,7 +258,8 @@ def get_payments_by_invoice(
 )
 def get_payment(
     payment_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("payments.view"))
 ):
 
     payment = db.query(Payment).filter(
@@ -276,7 +283,8 @@ def get_payment(
 def update_payment_status(
     payment_id: int,
     status_data: PaymentStatusUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("payments.manage"))
 ):
 
     payment = db.query(Payment).filter(

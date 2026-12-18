@@ -4,7 +4,7 @@ from decimal import Decimal
 from io import BytesIO
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -26,9 +26,12 @@ from app.models.invoice import Invoice
 from app.models.booking import Booking
 from app.models.guest import Guest
 from app.models.room import Room
+from app.models.user import User
 
 from app.schemas.invoice import InvoiceResponse
 from app.config import INVOICE_TAX_PERCENTAGE
+
+from app.security import require_permission
 
 
 router = APIRouter(
@@ -37,17 +40,19 @@ router = APIRouter(
 )
 
 
-# 1. Generate Invoice
+# 1. GENERATE INVOICE
 @router.post(
     "/booking/{booking_id}",
     response_model=InvoiceResponse,
-    status_code=201
+    status_code=status.HTTP_201_CREATED
 )
 def generate_invoice(
     booking_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("invoices.create")
+    )
 ):
-
     booking = db.query(Booking).filter(
         Booking.id == booking_id
     ).first()
@@ -99,7 +104,9 @@ def generate_invoice(
         str(room.price_per_night)
     )
 
-    subtotal = Decimal(str(booking.total_amount))
+    subtotal = Decimal(
+        str(booking.total_amount)
+    )
 
     tax_percentage = Decimal(
         str(INVOICE_TAX_PERCENTAGE)
@@ -151,7 +158,7 @@ def generate_invoice(
         raise
 
 
-# 2. Get All Invoices with Search and Filters
+# 2. GET ALL INVOICES WITH SEARCH AND FILTERS
 @router.get(
     "/",
     response_model=list[InvoiceResponse]
@@ -161,9 +168,11 @@ def get_all_invoices(
     booking_id: int | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("invoices.view")
+    )
 ):
-
     if from_date and to_date and from_date > to_date:
         raise HTTPException(
             status_code=400,
@@ -172,7 +181,6 @@ def get_all_invoices(
 
     query = db.query(Invoice)
 
-    # Search by invoice number, guest name or email
     if search and search.strip():
         search_term = f"%{search.strip()}%"
 
@@ -184,19 +192,16 @@ def get_all_invoices(
             )
         )
 
-    # Filter by booking ID
     if booking_id is not None:
         query = query.filter(
             Invoice.booking_id == booking_id
         )
 
-    # Filter by starting date
     if from_date is not None:
         query = query.filter(
             Invoice.generated_at >= from_date
         )
 
-    # Filter by ending date (inclusive)
     if to_date is not None:
         next_day = to_date + timedelta(days=1)
 
@@ -209,13 +214,15 @@ def get_all_invoices(
     ).all()
 
 
-# 3. Download Invoice PDF
+# 3. DOWNLOAD INVOICE PDF
 @router.get("/{invoice_id}/pdf")
 def download_invoice_pdf(
     invoice_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("invoices.view")
+    )
 ):
-
     invoice = db.query(Invoice).filter(
         Invoice.id == invoice_id
     ).first()
@@ -238,7 +245,6 @@ def download_invoice_pdf(
     )
 
     styles = getSampleStyleSheet()
-
     elements = []
 
     elements.append(
@@ -304,16 +310,18 @@ def download_invoice_pdf(
     )
 
 
-# 4. Get Invoice by ID
+# 4. GET INVOICE BY ID
 @router.get(
     "/{invoice_id}",
     response_model=InvoiceResponse
 )
 def get_invoice(
     invoice_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("invoices.view")
+    )
 ):
-
     invoice = db.query(Invoice).filter(
         Invoice.id == invoice_id
     ).first()
