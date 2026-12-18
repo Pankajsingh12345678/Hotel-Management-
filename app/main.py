@@ -1,7 +1,7 @@
 
 from fastapi import FastAPI
 
-from app.routers import rooms, auth, guests
+from app.routers import rooms, auth, guests, bookings
 
 
 app = FastAPI(
@@ -18,8 +18,7 @@ def home():
     }
 
 
-# Register API routers
-
 app.include_router(rooms.router)
 app.include_router(auth.router)
 app.include_router(guests.router)
+app.include_router(bookings.router)
