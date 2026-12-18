@@ -8,9 +8,9 @@ from app.routers import (
     bookings,
     invoices,
     payments,
-    staff
+    staff,
+    roles
 )
-
 
 app = FastAPI(
     title="Hotel Management System",
@@ -21,9 +21,7 @@ app = FastAPI(
 
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to Hotel Management API"
-    }
+    return {"message": "Welcome to Hotel Management API"}
 
 
 app.include_router(rooms.router)
@@ -33,3 +31,4 @@ app.include_router(bookings.router)
 app.include_router(invoices.router)
 app.include_router(payments.router)
 app.include_router(staff.router)
+app.include_router(roles.router)
