@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.security import get_current_user
+from app.security import get_current_admin
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.role import RoleCreate, RoleUpdate, RoleResponse
@@ -15,7 +15,7 @@ router = APIRouter(
 )
 
 
-# 1. CREATE ROLE
+# 1. CREATE ROLE - ADMIN ONLY
 @router.post(
     "/",
     response_model=RoleResponse,
@@ -24,7 +24,7 @@ router = APIRouter(
 def create_role(
     role_data: RoleCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
     existing_role = db.query(Role).filter(
         Role.role_name.ilike(role_data.role_name)
@@ -41,31 +41,39 @@ def create_role(
         description=role_data.description
     )
 
-    db.add(new_role)
-    db.commit()
-    db.refresh(new_role)
+    try:
+        db.add(new_role)
+        db.commit()
+        db.refresh(new_role)
 
-    return new_role
+        return new_role
+
+    except Exception:
+        db.rollback()
+        raise
 
 
-# 2. GET ALL ROLES
+# 2. GET ALL ROLES - ADMIN ONLY
 @router.get("/", response_model=list[RoleResponse])
 def get_all_roles(
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
-    roles = db.query(Role).order_by(Role.id.asc()).all()
-    return roles
+    return db.query(Role).order_by(
+        Role.id.asc()
+    ).all()
 
 
-# 3. GET ROLE BY ID
+# 3. GET ROLE BY ID - ADMIN ONLY
 @router.get("/{role_id}", response_model=RoleResponse)
 def get_role_by_id(
     role_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
-    role = db.query(Role).filter(Role.id == role_id).first()
+    role = db.query(Role).filter(
+        Role.id == role_id
+    ).first()
 
     if not role:
         raise HTTPException(
@@ -76,15 +84,17 @@ def get_role_by_id(
     return role
 
 
-# 4. UPDATE ROLE
+# 4. UPDATE ROLE - ADMIN ONLY
 @router.put("/{role_id}", response_model=RoleResponse)
 def update_role(
     role_id: int,
     role_data: RoleUpdate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
-    role = db.query(Role).filter(Role.id == role_id).first()
+    role = db.query(Role).filter(
+        Role.id == role_id
+    ).first()
 
     if not role:
         raise HTTPException(
@@ -92,9 +102,14 @@ def update_role(
             detail="Role not found"
         )
 
-    update_data = role_data.model_dump(exclude_unset=True)
+    update_data = role_data.model_dump(
+        exclude_unset=True
+    )
 
-    if "role_name" in update_data and update_data["role_name"] is not None:
+    if (
+        "role_name" in update_data
+        and update_data["role_name"] is not None
+    ):
         existing_role = db.query(Role).filter(
             Role.role_name.ilike(update_data["role_name"]),
             Role.id != role_id
@@ -109,20 +124,27 @@ def update_role(
     for key, value in update_data.items():
         setattr(role, key, value)
 
-    db.commit()
-    db.refresh(role)
+    try:
+        db.commit()
+        db.refresh(role)
 
-    return role
+        return role
+
+    except Exception:
+        db.rollback()
+        raise
 
 
-# 5. DELETE ROLE
+# 5. DELETE ROLE - ADMIN ONLY
 @router.delete("/{role_id}")
 def delete_role(
     role_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
-    role = db.query(Role).filter(Role.id == role_id).first()
+    role = db.query(Role).filter(
+        Role.id == role_id
+    ).first()
 
     if not role:
         raise HTTPException(
@@ -130,7 +152,6 @@ def delete_role(
             detail="Role not found"
         )
 
-    # Prevent deletion if any user is assigned this role
     assigned_user = db.query(User).filter(
         User.role_id == role_id
     ).first()
@@ -141,10 +162,15 @@ def delete_role(
             detail="Cannot delete this role because users are assigned to it"
         )
 
-    db.delete(role)
-    db.commit()
+    try:
+        db.delete(role)
+        db.commit()
 
-    return {
-        "message": "Role deleted successfully",
-        "role_id": role_id
-    }
+        return {
+            "message": "Role deleted successfully",
+            "role_id": role_id
+        }
+
+    except Exception:
+        db.rollback()
+        raise

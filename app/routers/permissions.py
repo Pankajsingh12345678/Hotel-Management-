@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.security import get_current_user
+from app.security import get_current_admin
 from app.models.permission import Permission
 from app.schemas.permission import (
     PermissionCreate,
@@ -18,7 +18,7 @@ router = APIRouter(
 )
 
 
-# 1. CREATE PERMISSION
+# 1. CREATE PERMISSION - ADMIN ONLY
 @router.post(
     "/",
     response_model=PermissionResponse,
@@ -27,7 +27,7 @@ router = APIRouter(
 def create_permission(
     permission_data: PermissionCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
     existing_permission = db.query(Permission).filter(
         Permission.permission_name.ilike(
@@ -47,27 +47,29 @@ def create_permission(
         description=permission_data.description
     )
 
-    db.add(new_permission)
-    db.commit()
-    db.refresh(new_permission)
+    try:
+        db.add(new_permission)
+        db.commit()
+        db.refresh(new_permission)
+        return new_permission
 
-    return new_permission
+    except Exception:
+        db.rollback()
+        raise
 
 
-# 2. GET ALL PERMISSIONS
+# 2. GET ALL PERMISSIONS - ADMIN ONLY
 @router.get("/", response_model=list[PermissionResponse])
 def get_all_permissions(
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
-    permissions = db.query(Permission).order_by(
+    return db.query(Permission).order_by(
         Permission.id.asc()
     ).all()
 
-    return permissions
 
-
-# 3. GET PERMISSION BY ID
+# 3. GET PERMISSION BY ID - ADMIN ONLY
 @router.get(
     "/{permission_id}",
     response_model=PermissionResponse
@@ -75,7 +77,7 @@ def get_all_permissions(
 def get_permission_by_id(
     permission_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
     permission = db.query(Permission).filter(
         Permission.id == permission_id
@@ -90,7 +92,7 @@ def get_permission_by_id(
     return permission
 
 
-# 4. UPDATE PERMISSION
+# 4. UPDATE PERMISSION - ADMIN ONLY
 @router.put(
     "/{permission_id}",
     response_model=PermissionResponse
@@ -99,7 +101,7 @@ def update_permission(
     permission_id: int,
     permission_data: PermissionUpdate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
     permission = db.query(Permission).filter(
         Permission.id == permission_id
@@ -135,18 +137,22 @@ def update_permission(
     for key, value in update_data.items():
         setattr(permission, key, value)
 
-    db.commit()
-    db.refresh(permission)
+    try:
+        db.commit()
+        db.refresh(permission)
+        return permission
 
-    return permission
+    except Exception:
+        db.rollback()
+        raise
 
 
-# 5. DELETE PERMISSION
+# 5. DELETE PERMISSION - ADMIN ONLY
 @router.delete("/{permission_id}")
 def delete_permission(
     permission_id: int,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
     permission = db.query(Permission).filter(
         Permission.id == permission_id
@@ -158,10 +164,15 @@ def delete_permission(
             detail="Permission not found"
         )
 
-    db.delete(permission)
-    db.commit()
+    try:
+        db.delete(permission)
+        db.commit()
 
-    return {
-        "message": "Permission deleted successfully",
-        "permission_id": permission_id
-    }
+        return {
+            "message": "Permission deleted successfully",
+            "permission_id": permission_id
+        }
+
+    except Exception:
+        db.rollback()
+        raise
