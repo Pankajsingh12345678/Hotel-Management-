@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
+from app.models.role import Role
 
 from app.schemas.user import (
     UserCreate,
@@ -26,6 +27,7 @@ router = APIRouter(
 
 
 # USER REGISTRATION
+# New users can only register with the default Staff role.
 
 @router.post(
     "/register",
@@ -46,17 +48,31 @@ def register_user(
             detail="Email already registered"
         )
 
+    # Find the default Staff role, if it exists.
+    staff_role = db.query(Role).filter(
+        Role.role_name.ilike("staff"),
+        Role.is_active == True
+    ).first()
+
+    # Never take a role from the registration request.
     new_user = User(
         full_name=user_data.full_name,
         email=user_data.email,
-        hashed_password=hash_password(user_data.password)
+        hashed_password=hash_password(user_data.password),
+        role="staff",
+        role_id=staff_role.id if staff_role else None
     )
 
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
 
-    return new_user
+        return new_user
+
+    except Exception:
+        db.rollback()
+        raise
 
 
 # USER LOGIN
