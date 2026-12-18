@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Optional
 
 
-# Create Booking
+# 1. Create Booking Schema
 class BookingCreate(BaseModel):
 
     guest_id: int = Field(gt=0)
@@ -16,15 +16,25 @@ class BookingCreate(BaseModel):
 
     check_out_date: date
 
-    total_amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    total_amount: Decimal = Field(
+        gt=0,
+        max_digits=10,
+        decimal_places=2
+    )
 
 
-# Update Booking
+# 2. Update Booking Schema
 class BookingUpdate(BaseModel):
 
-    guest_id: Optional[int] = Field(default=None, gt=0)
+    guest_id: Optional[int] = Field(
+        default=None,
+        gt=0
+    )
 
-    room_id: Optional[int] = Field(default=None, gt=0)
+    room_id: Optional[int] = Field(
+        default=None,
+        gt=0
+    )
 
     check_in_date: Optional[date] = None
 
@@ -37,13 +47,17 @@ class BookingUpdate(BaseModel):
         decimal_places=2
     )
 
-    booking_status: Optional[str] = Field(
-        default=None,
+
+# 3. Update Booking Status Schema
+class BookingStatusUpdate(BaseModel):
+
+    booking_status: str = Field(
+        min_length=1,
         max_length=30
     )
 
 
-# Booking Response
+# 4. Booking Response Schema
 class BookingResponse(BaseModel):
 
     id: int
