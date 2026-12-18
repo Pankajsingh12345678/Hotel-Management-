@@ -16,12 +16,6 @@ class BookingCreate(BaseModel):
 
     check_out_date: date
 
-    total_amount: Decimal = Field(
-        gt=0,
-        max_digits=10,
-        decimal_places=2
-    )
-
 
 # 2. Update Booking Schema
 class BookingUpdate(BaseModel):
@@ -39,13 +33,6 @@ class BookingUpdate(BaseModel):
     check_in_date: Optional[date] = None
 
     check_out_date: Optional[date] = None
-
-    total_amount: Optional[Decimal] = Field(
-        default=None,
-        gt=0,
-        max_digits=10,
-        decimal_places=2
-    )
 
 
 # 3. Update Booking Status Schema

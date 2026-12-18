@@ -1,5 +1,6 @@
 
 from datetime import date
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -31,7 +32,7 @@ ACTIVE_STATUSES = [
 ]
 
 
-# Helper: Get Guest
+# Helper 1: Get Guest
 def get_guest_or_404(guest_id: int, db: Session):
 
     guest = db.query(Guest).filter(
@@ -47,7 +48,7 @@ def get_guest_or_404(guest_id: int, db: Session):
     return guest
 
 
-# Helper: Get Room
+# Helper 2: Get Room
 def get_room_or_404(room_id: int, db: Session):
 
     room = db.query(Room).filter(
@@ -63,7 +64,7 @@ def get_room_or_404(room_id: int, db: Session):
     return room
 
 
-# Helper: Check Booking Conflict
+# Helper 3: Check Booking Conflict
 def check_room_conflict(
     room_id: int,
     check_in_date: date,
@@ -85,6 +86,24 @@ def check_room_conflict(
         )
 
     return query.first()
+
+
+# Helper 4: Calculate Booking Amount
+def calculate_booking_amount(
+    room: Room,
+    check_in_date: date,
+    check_out_date: date
+):
+
+    total_nights = (check_out_date - check_in_date).days
+
+    price_per_night = Decimal(
+        str(room.price_per_night)
+    )
+
+    total_amount = price_per_night * total_nights
+
+    return total_amount
 
 
 # 1. Create Booking
@@ -133,12 +152,19 @@ def create_booking(
             detail="Room is already booked for selected dates"
         )
 
+    # Automatically calculate total amount
+    total_amount = calculate_booking_amount(
+        room,
+        booking_data.check_in_date,
+        booking_data.check_out_date
+    )
+
     new_booking = Booking(
         guest_id=booking_data.guest_id,
         room_id=booking_data.room_id,
         check_in_date=booking_data.check_in_date,
         check_out_date=booking_data.check_out_date,
-        total_amount=booking_data.total_amount,
+        total_amount=total_amount,
         booking_status="Confirmed"
     )
 
@@ -189,7 +215,6 @@ def get_all_bookings(
 
 
 # 3. Check Room Availability
-# Keep this route before /{booking_id}
 @router.get("/availability/check")
 def check_room_availability(
     room_id: int,
@@ -352,8 +377,23 @@ def update_booking(
             detail="Room is already booked for selected dates"
         )
 
+    # Apply updated fields
     for key, value in update_data.items():
         setattr(booking, key, value)
+
+    # Recalculate amount if room or dates change
+    pricing_fields = {
+        "room_id",
+        "check_in_date",
+        "check_out_date"
+    }
+
+    if pricing_fields.intersection(update_data.keys()):
+        booking.total_amount = calculate_booking_amount(
+            room,
+            new_check_in,
+            new_check_out
+        )
 
     try:
         db.commit()
