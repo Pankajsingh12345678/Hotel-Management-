@@ -1,14 +1,19 @@
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.guest import Guest
+from app.models.user import User
+
 from app.schemas.guest import (
     GuestCreate,
     GuestUpdate,
     GuestResponse
 )
+
+from app.security import require_permission
+
 
 router = APIRouter(
     prefix="/guests",
@@ -16,20 +21,26 @@ router = APIRouter(
 )
 
 
-# 1. Create Guest
-@router.post("/", response_model=GuestResponse, status_code=201)
+# 1. CREATE GUEST
+@router.post(
+    "/",
+    response_model=GuestResponse,
+    status_code=status.HTTP_201_CREATED
+)
 def create_guest(
     guest_data: GuestCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("guests.create")
+    )
 ):
-
     existing_email = db.query(Guest).filter(
         Guest.email == guest_data.email
     ).first()
 
     if existing_email:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered"
         )
 
@@ -39,7 +50,7 @@ def create_guest(
 
     if existing_phone:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Phone number already registered"
         )
 
@@ -56,13 +67,18 @@ def create_guest(
         raise
 
 
-# 2. Get All Guests / Search Guests
-@router.get("/", response_model=list[GuestResponse])
+# 2. GET ALL GUESTS / SEARCH GUESTS
+@router.get(
+    "/",
+    response_model=list[GuestResponse]
+)
 def get_all_guests(
     search: str | None = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("guests.view")
+    )
 ):
-
     query = db.query(Guest)
 
     if search:
@@ -77,49 +93,61 @@ def get_all_guests(
     return query.order_by(Guest.id.desc()).all()
 
 
-# 3. Get Guest by ID
-@router.get("/{guest_id}", response_model=GuestResponse)
+# 3. GET GUEST BY ID
+@router.get(
+    "/{guest_id}",
+    response_model=GuestResponse
+)
 def get_guest(
     guest_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("guests.view")
+    )
 ):
-
     guest = db.query(Guest).filter(
         Guest.id == guest_id
     ).first()
 
     if not guest:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Guest not found"
         )
 
     return guest
 
 
-# 4. Update Guest
-@router.put("/{guest_id}", response_model=GuestResponse)
+# 4. UPDATE GUEST
+@router.put(
+    "/{guest_id}",
+    response_model=GuestResponse
+)
 def update_guest(
     guest_id: int,
     guest_data: GuestUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("guests.update")
+    )
 ):
-
     guest = db.query(Guest).filter(
         Guest.id == guest_id
     ).first()
 
     if not guest:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Guest not found"
         )
 
-    update_data = guest_data.model_dump(exclude_unset=True)
+    update_data = guest_data.model_dump(
+        exclude_unset=True
+    )
 
     if not update_data:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please provide at least one field to update"
         )
 
@@ -131,7 +159,7 @@ def update_guest(
 
         if existing_email:
             raise HTTPException(
-                status_code=400,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Email already registered with another guest"
             )
 
@@ -143,7 +171,7 @@ def update_guest(
 
         if existing_phone:
             raise HTTPException(
-                status_code=400,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Phone number already registered with another guest"
             )
 
@@ -160,20 +188,22 @@ def update_guest(
         raise
 
 
-# 5. Delete Guest
+# 5. DELETE GUEST
 @router.delete("/{guest_id}")
 def delete_guest(
     guest_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("guests.delete")
+    )
 ):
-
     guest = db.query(Guest).filter(
         Guest.id == guest_id
     ).first()
 
     if not guest:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Guest not found"
         )
 

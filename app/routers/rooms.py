@@ -13,7 +13,7 @@ from app.schemas.room import (
     RoomResponse
 )
 
-from app.security import get_current_user
+from app.security import require_permission
 
 
 router = APIRouter(
@@ -22,10 +22,7 @@ router = APIRouter(
 )
 
 
-# ==========================================
 # 1. CREATE NEW ROOM
-# ==========================================
-
 @router.post(
     "/",
     response_model=RoomResponse,
@@ -34,9 +31,10 @@ router = APIRouter(
 def create_room(
     room_data: RoomCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.create")
+    )
 ):
-
     existing_room = db.query(Room).filter(
         Room.room_number == room_data.room_number
     ).first()
@@ -62,28 +60,22 @@ def create_room(
     return new_room
 
 
-# ==========================================
 # 2. GET ALL ROOMS
-# ==========================================
-
 @router.get(
     "/",
     response_model=list[RoomResponse]
 )
 def get_rooms(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.view")
+    )
 ):
-
     rooms = db.query(Room).all()
-
     return rooms
 
 
-# ==========================================
 # 3. GET SINGLE ROOM
-# ==========================================
-
 @router.get(
     "/{room_id}",
     response_model=RoomResponse
@@ -91,9 +83,10 @@ def get_rooms(
 def get_room(
     room_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.view")
+    )
 ):
-
     room = db.query(Room).filter(
         Room.id == room_id
     ).first()
@@ -107,10 +100,7 @@ def get_room(
     return room
 
 
-# ==========================================
 # 4. UPDATE ROOM
-# ==========================================
-
 @router.put(
     "/{room_id}",
     response_model=RoomResponse
@@ -119,9 +109,10 @@ def update_room(
     room_id: int,
     room_data: RoomUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.update")
+    )
 ):
-
     room = db.query(Room).filter(
         Room.id == room_id
     ).first()
@@ -137,7 +128,6 @@ def update_room(
     )
 
     if "room_number" in update_data:
-
         existing_room = db.query(Room).filter(
             Room.room_number == update_data["room_number"],
             Room.id != room_id
@@ -158,10 +148,7 @@ def update_room(
     return room
 
 
-# ==========================================
 # 5. DELETE ROOM
-# ==========================================
-
 @router.delete(
     "/{room_id}",
     status_code=status.HTTP_200_OK
@@ -169,9 +156,10 @@ def update_room(
 def delete_room(
     room_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.delete")
+    )
 ):
-
     room = db.query(Room).filter(
         Room.id == room_id
     ).first()
@@ -191,19 +179,17 @@ def delete_room(
     }
 
 
-# ==========================================
 # 6. GET AVAILABLE ROOMS
-# ==========================================
-
 @router.get(
     "/available/list",
     response_model=list[RoomResponse]
 )
 def get_available_rooms(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.view")
+    )
 ):
-
     available_rooms = db.query(Room).filter(
         Room.is_available.is_(True)
     ).all()
@@ -211,10 +197,7 @@ def get_available_rooms(
     return available_rooms
 
 
-# ==========================================
 # 7. UPDATE ROOM AVAILABILITY
-# ==========================================
-
 @router.patch(
     "/{room_id}/availability",
     response_model=RoomResponse
@@ -223,9 +206,10 @@ def update_room_availability(
     room_id: int,
     is_available: bool,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_permission("rooms.manage")
+    )
 ):
-
     room = db.query(Room).filter(
         Room.id == room_id
     ).first()

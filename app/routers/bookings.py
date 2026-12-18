@@ -3,13 +3,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.booking import Booking
 from app.models.guest import Guest
 from app.models.room import Room
+from app.models.user import User
 
 from app.schemas.booking import (
     BookingCreate,
@@ -17,6 +18,8 @@ from app.schemas.booking import (
     BookingStatusUpdate,
     BookingResponse
 )
+
+from app.security import require_permission
 
 
 router = APIRouter(
@@ -32,9 +35,8 @@ ACTIVE_STATUSES = [
 ]
 
 
-# Helper 1: Get Guest
+# HELPER 1: GET GUEST
 def get_guest_or_404(guest_id: int, db: Session):
-
     guest = db.query(Guest).filter(
         Guest.id == guest_id
     ).first()
@@ -48,9 +50,8 @@ def get_guest_or_404(guest_id: int, db: Session):
     return guest
 
 
-# Helper 2: Get Room
+# HELPER 2: GET ROOM
 def get_room_or_404(room_id: int, db: Session):
-
     room = db.query(Room).filter(
         Room.id == room_id
     ).first()
@@ -64,7 +65,7 @@ def get_room_or_404(room_id: int, db: Session):
     return room
 
 
-# Helper 3: Check Booking Conflict
+# HELPER 3: CHECK BOOKING CONFLICT
 def check_room_conflict(
     room_id: int,
     check_in_date: date,
@@ -72,7 +73,6 @@ def check_room_conflict(
     db: Session,
     exclude_booking_id: Optional[int] = None
 ):
-
     query = db.query(Booking).filter(
         Booking.room_id == room_id,
         Booking.booking_status.in_(ACTIVE_STATUSES),
@@ -88,14 +88,15 @@ def check_room_conflict(
     return query.first()
 
 
-# Helper 4: Calculate Booking Amount
+# HELPER 4: CALCULATE BOOKING AMOUNT
 def calculate_booking_amount(
     room: Room,
     check_in_date: date,
     check_out_date: date
 ):
-
-    total_nights = (check_out_date - check_in_date).days
+    total_nights = (
+        check_out_date - check_in_date
+    ).days
 
     price_per_night = Decimal(
         str(room.price_per_night)
@@ -106,20 +107,25 @@ def calculate_booking_amount(
     return total_amount
 
 
-# 1. Create Booking
+# 1. CREATE BOOKING
 @router.post(
     "/",
     response_model=BookingResponse,
-    status_code=201
+    status_code=status.HTTP_201_CREATED
 )
 def create_booking(
     booking_data: BookingCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.create")
+    )
 ):
-
     get_guest_or_404(booking_data.guest_id, db)
 
-    room = get_room_or_404(booking_data.room_id, db)
+    room = get_room_or_404(
+        booking_data.room_id,
+        db
+    )
 
     if booking_data.check_in_date < date.today():
         raise HTTPException(
@@ -152,7 +158,6 @@ def create_booking(
             detail="Room is already booked for selected dates"
         )
 
-    # Automatically calculate total amount
     total_amount = calculate_booking_amount(
         room,
         booking_data.check_in_date,
@@ -180,14 +185,19 @@ def create_booking(
         raise
 
 
-# 2. Get All Bookings + Search + Filter
-@router.get("/", response_model=list[BookingResponse])
+# 2. GET ALL BOOKINGS + SEARCH + FILTER
+@router.get(
+    "/",
+    response_model=list[BookingResponse]
+)
 def get_all_bookings(
     search: Optional[str] = None,
     booking_status: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.view")
+    )
 ):
-
     query = db.query(Booking)
 
     if search:
@@ -196,7 +206,9 @@ def get_all_bookings(
                 Booking.id == int(search)
             )
         else:
-            matching_guests = db.query(Guest.id).filter(
+            matching_guests = db.query(
+                Guest.id
+            ).filter(
                 Guest.full_name.ilike(f"%{search}%")
             ).subquery()
 
@@ -214,15 +226,17 @@ def get_all_bookings(
     ).all()
 
 
-# 3. Check Room Availability
+# 3. CHECK ROOM AVAILABILITY
 @router.get("/availability/check")
 def check_room_availability(
     room_id: int,
     check_in_date: date,
     check_out_date: date,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.view")
+    )
 ):
-
     room = get_room_or_404(room_id, db)
 
     if check_in_date < date.today():
@@ -265,16 +279,18 @@ def check_room_availability(
     }
 
 
-# 4. Get Booking by ID
+# 4. GET BOOKING BY ID
 @router.get(
     "/{booking_id}",
     response_model=BookingResponse
 )
 def get_booking(
     booking_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.view")
+    )
 ):
-
     booking = db.query(Booking).filter(
         Booking.id == booking_id
     ).first()
@@ -288,7 +304,7 @@ def get_booking(
     return booking
 
 
-# 5. Update Booking
+# 5. UPDATE BOOKING
 @router.put(
     "/{booking_id}",
     response_model=BookingResponse
@@ -296,9 +312,11 @@ def get_booking(
 def update_booking(
     booking_id: int,
     booking_data: BookingUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.update")
+    )
 ):
-
     booking = db.query(Booking).filter(
         Booking.id == booking_id
     ).first()
@@ -326,19 +344,23 @@ def update_booking(
         )
 
     new_guest_id = update_data.get(
-        "guest_id", booking.guest_id
+        "guest_id",
+        booking.guest_id
     )
 
     new_room_id = update_data.get(
-        "room_id", booking.room_id
+        "room_id",
+        booking.room_id
     )
 
     new_check_in = update_data.get(
-        "check_in_date", booking.check_in_date
+        "check_in_date",
+        booking.check_in_date
     )
 
     new_check_out = update_data.get(
-        "check_out_date", booking.check_out_date
+        "check_out_date",
+        booking.check_out_date
     )
 
     get_guest_or_404(new_guest_id, db)
@@ -377,11 +399,9 @@ def update_booking(
             detail="Room is already booked for selected dates"
         )
 
-    # Apply updated fields
     for key, value in update_data.items():
         setattr(booking, key, value)
 
-    # Recalculate amount if room or dates change
     pricing_fields = {
         "room_id",
         "check_in_date",
@@ -406,7 +426,7 @@ def update_booking(
         raise
 
 
-# 6. Update Booking Status
+# 6. UPDATE BOOKING STATUS
 @router.patch(
     "/{booking_id}/status",
     response_model=BookingResponse
@@ -414,9 +434,11 @@ def update_booking(
 def update_booking_status(
     booking_id: int,
     status_data: BookingStatusUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.manage")
+    )
 ):
-
     booking = db.query(Booking).filter(
         Booking.id == booking_id
     ).first()
@@ -458,16 +480,18 @@ def update_booking_status(
         raise
 
 
-# 7. Cancel Booking
+# 7. CANCEL BOOKING
 @router.patch(
     "/{booking_id}/cancel",
     response_model=BookingResponse
 )
 def cancel_booking(
     booking_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission("bookings.cancel")
+    )
 ):
-
     booking = db.query(Booking).filter(
         Booking.id == booking_id
     ).first()
