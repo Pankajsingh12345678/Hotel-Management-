@@ -7,7 +7,8 @@ from app.routers import (
     guests,
     bookings,
     invoices,
-    payments
+    payments,
+    staff
 )
 
 
@@ -31,3 +32,4 @@ app.include_router(guests.router)
 app.include_router(bookings.router)
 app.include_router(invoices.router)
 app.include_router(payments.router)
+app.include_router(staff.router)

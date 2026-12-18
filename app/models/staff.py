@@ -4,7 +4,9 @@ from sqlalchemy import (
     Integer,
     String,
     Boolean,
-    DateTime
+    Date,
+    DateTime,
+    Numeric
 )
 from sqlalchemy.sql import func
 
@@ -56,12 +58,12 @@ class Staff(Base):
     )
 
     joining_date = Column(
-        DateTime(timezone=True),
+        Date,
         nullable=False
     )
 
     salary = Column(
-        String(30),
+        Numeric(10, 2),
         nullable=False
     )
 

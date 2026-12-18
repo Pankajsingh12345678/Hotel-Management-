@@ -7,6 +7,7 @@ from app.models.guest import Guest
 from app.models.booking import Booking
 from app.models.invoice import Invoice
 from app.models.payment import Payment
+from app.models.staff import Staff
 
 
 print("Creating database tables...")
